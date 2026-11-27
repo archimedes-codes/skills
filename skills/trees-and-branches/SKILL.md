@@ -22,6 +22,31 @@ When a plan references a **stack** ("Stack: 6 PRs", "builds on `stack/...`"), us
 
 ---
 
+## Card-borne sessions: the tree is the deliverable
+
+When the session arrived with a `<task id="tsk_…">` block ("create a worktree for this card"), the tree **is** the deliverable — and the turn is not over once it exists. **End the turn by calling `mark_done`.** It flags this Session as done, hands it to a person, and is the only thing that moves the card forward.
+
+Skipping it is the failure mode. A session that builds a correct, verified tree and then asks *"what should I work on in it?"* leaves a half-finished verb: the card sits untouched in its old column and nobody is told the tree is ready. The card's stage skill (research, specify, implement) runs in the **next** session, launched by the board, reading the card — not in this one, and not by loading it here.
+
+**A card-borne prompt that names both the tree and the feature is still a tree session.** "Create a worktree. Let's work on the login feature" reads as two instructions; it is one. "Let's work on X" states which card this is, not what this turn must contain — the card's stage is the other session's business. So: build and verify the tree, then `mark_done`. Do not open the feature, and do not stop to ask which of the card's open questions to start on. If the human genuinely wants the feature built too, they say so *after* the tree lands, and that is a longer session with its own stopping rule.
+
+`mark_done` is safe even though the card's actual work has not started:
+
+- The destination column's `auto` flag decides the outcome — ON advances the card and launches that column's Skill, OFF leaves the card where it is with an amber bell for a person. Claiming done never forces a card somewhere.
+- It claims **this Session** and takes no card id, so it needs nothing from the tree beyond its existence.
+- No `<task id>` in the prompt means no card: report the tree and stop. There is nothing to hand forward.
+
+Before calling it, run `move-task`'s artifact checkpoint. A tree-only session writes no durable documents, so the checkpoint reads `Durable documents this session produced: none` and passes. Then report what `mark_done`'s answer **actually said** — the column the card advanced to, or the plain statement that it stayed put and a person moves it.
+
+| Rationalization | Reality |
+|---|---|
+| "The card's work isn't done, so I'm not done" | `mark_done` claims the *session*, not the feature. `auto` OFF leaves the card exactly where it is. |
+| "I'll ask what to work on next" | That question belongs to a person clicking the card's arrow pill, not to this session. |
+| "I might as well start the card's real work here" | The next skill runs in a fresh session off the card; starting it here spends this context on work the card will redo. |
+| "Reporting the path and branch is the handoff" | A path in a transcript moves nothing. The card is the handoff medium; `mark_done` is the verb. |
+
+---
+
 ## Branches
 
 ### Types and naming
@@ -62,6 +87,8 @@ This is the property that matters: **two children in two worktrees cannot see, s
 ```bash
 git worktree add ../$(basename "$PWD")-feature-payments -b feature/payments main
 ```
+
+`$(basename "$PWD")` assumes the shell is in the primary worktree; if it is not, `cd` there first or name the directory explicitly.
 
 A worktree **inside** the repo directory shows up as untracked cruft (`?? wt/`) and `git add .` will try to commit it as an embedded repo. Put them beside the repo, named `<repo>-<branch>` so `git worktree list` reads unambiguously.
 
@@ -137,3 +164,4 @@ When a plan declares a **stack** ("Stack: 6 PRs", "builds on `stack/...`"), read
 | `git worktree remove --force` reflexively | Discards uncommitted work — find out *why* it's dirty first |
 | `git checkout -b` inside a stack | Untracked branch; `gh stack push/submit/sync` break |
 | Assuming worktrees lift every concurrency limit | `implement` caps a wave at 4 concurrent implementers; global caches survive worktrees (see *What worktrees do not fix*). Measure before widening. |
+| Building the tree for a card-borne session, then reporting it and stopping | The card never moves and nobody is told the tree exists. Call `mark_done` (see *Card-borne sessions*) |

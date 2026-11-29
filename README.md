@@ -20,7 +20,8 @@ Large scope:  research → implement (COARSE: waves of tasks) → review → fin
 - **review** — a structured review of a change, with fixes applied only after you choose.
 - **finish** — checks CI and reviews, merges, and syncs main.
 
-Supporting skills: **move-task** (moves a card and checks its documents are attached first),
+Supporting skills: **wrap-up** (closes a session: attaches its documents to the card, advances the card,
+claims the Session done — called by the stage skills with a closing manifest),
 **update-task-with-findings** (writes durable output onto a card), **add-idea-to-backlog** (records an
 idea as a card instead of designing it on the spot), **check-issue** and **check-pr** (read-only
 triage of an issue, and inspection and resolution of a pull request), **codebase-improvement** (audits

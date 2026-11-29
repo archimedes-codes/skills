@@ -101,9 +101,10 @@ pill is the door — not the drag.
 Also: `move_task` is **not** the door for a forward move. A model's forward `move_task` is
 refused — on a default, never-configured board too, because the rule is graph reachability
 with a `sort_order + 1` fallback — and the refusal names `mark_done`, the only forward door
-(see `move-task`). "Don't move the card unless asked" therefore still stands, and it stands
+(see `wrap-up`). "Don't move the card unless asked" therefore still stands, and it stands
 for `mark_done` as well: if the user did not ask for the hand-off, write the artifact, say
-where it is, and stop.
+where it is, and stop. This skill is a mid-session writer, not a closing verb — it never loads
+`wrap-up` on its own.
 
 ## Subagents cannot touch the board
 

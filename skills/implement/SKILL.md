@@ -255,7 +255,7 @@ ask({
 
 ## 3. Run it
 
-Read the selected plan in full, then: Branch Setup → Baseline Check → Wave Planning → Task Dispatch Protocol → Gate → Review → PR → Finish.
+Read the selected plan in full, then: Branch Setup → Baseline Check → Wave Planning → Task Dispatch Protocol → Gate → Review → PR → Finish → **Wrap up** (Step 9).
 
 Consent is the **one** question above (plus the wave-mode statement, which is a statement, not an ask). Per-task supervision stays: mark in-progress before each dispatch, complete immediately after.
 
@@ -450,6 +450,28 @@ When every task's **Status row** reads `done` or `blocked` — read the column, 
 
 **Clear the session list here — you own this; `review` and `finish` do not do it.** Do it after the follow-ups content is folded and before `finish` runs, so the owner sees the run close rather than vanish.
 
+# WRAP UP — both paths (LIGHT's last step, COARSE's Step 9)
+
+`implement` owns the close. `review` runs mid-chain and must never claim; `finish` merges and reports, and does not touch the board. So after `finish` returns — and on **every** exit that ends the run — load `wrap-up` with the closing manifest. A run that ships without this leaves its card in the starting column with nobody told.
+
+```
+wrap-up:
+  skill:         implement
+  card:          <id from the <task> block, or the spec's task: key>
+  deliverables:
+    - path: <scratch>/status.md       kind: content   key: status      spec_path: no
+    - path: <scratch>/follow-ups.md   kind: content   key: follow-ups  spec_path: no
+    - path: <scratch>/parent.md       kind: content   key: parent      spec_path: no   # COARSE only
+    - path: docs/features/<topic>.md  kind: location  key: <topic>     spec_path: no   # if written
+  claim:         yes
+  next:          "a person reviews the merge and closes the card"
+```
+
+- **Shipped** (every Status row `done`, merged) → `claim: yes`, `next` names the human's act (close the card / deploy). Do not claim a card into a completion column; `wrap-up` bounds that destination itself.
+- **Blocked exit** (waves stopped by a `blocked` task, or the gate still red after 2 fix rounds) → still `claim: yes`. The flag reports *this Session*, and "waiting on a human" is exactly what the bell advertises. The blocked work must already be in `follow-ups` (Step 8) or it is lost.
+- **Mid-chain** (a wave still queued, check-in mode awaiting an answer) → do **not** wrap up. Report the gate and wait.
+- **No card** → pass an empty `card:`; `wrap-up` skips the board and still closes the Session. Say once that `status` and `follow-ups` exist only in scratch on this machine.
+
 ---
 
 ## Consent and autonomy
@@ -492,5 +514,6 @@ A wave-mode statement (`Executing SERIALLY — …`) is a statement, not an ask,
 | Session list never built, or updated in a batch at the end | The list is the owner's only live view of a run that can span hours and waves. Unbuilt, the run looks stalled and gets interrupted mid-wave; batched, it lies about which tasks are finished |
 | Session list says complete, Status row cannot read `done` | Two artifacts disagreeing is the exact failure the truthfulness rules exist to prevent — the next iteration trusts the file and the owner trusts the list, and both are wrong about different tasks |
 | Asking "which plan?" when a `<task>` block named one | The card's `plan` artifact IS the plan and is usually the only durable copy |
+| Run ships, `finish` reports the merge, and the session ends there | The card never moves and `status`/`follow-ups` stay scratch-only. Load `wrap-up` (Step 9) on every exit, shipped or blocked |
 
 **Violating the letter of these rules is violating their spirit.** "I'll note the phase status once, it's obvious" is how four contradictory headings got written.

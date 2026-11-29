@@ -17,8 +17,8 @@ Turn an unclear question into a decision you can defend — either by gathering 
 (**Path A**) or by talking through the design with the person (**Path B**). Both start the
 same way: ask what the user actually means before doing any work.
 
-Neither path writes code, neither loads another skill, and neither hands off to implementation. Each
-one ends by writing its document, attaching it to the card, and calling `mark_done`.
+Neither path writes code, and neither hands off to implementation. Each one ends by writing its
+document and loading `wrap-up`, which attaches it to the card, advances it, and claims the Session done.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ Main agent (YOU)
   │     ├── Phase 2: Dispatch N parallel researcher subagents   ← pure leaves
   │     ├── Phase 3: Synthesise all findings
   │     ├── Phase 4: HARD STOP — present draft + ask            ← required
-  │     └── Phase 5: Deliver (report → card → tracker → mark_done)
+  │     └── Phase 5: Deliver (report → tracker → wrap-up)
   │
   └── Path B — DESIGN
         ├── B0: Pre-check the existing doc (don't re-run a finished design)
@@ -42,17 +42,18 @@ Main agent (YOU)
         ├── B3: Clarifying questions — one at a time via ask
         ├── B4: 2-3 approaches with trade-offs + recommendation
         ├── B5: Present the design section by section, approval per section
-        └── B6: Design approved → write the design doc + card → mark_done
+        └── B6: Design approved → write the design doc → wrap-up
 ```
 
 **You own all orchestration.** Researcher subagents are leaves — one targeted angle each, they never
 plan, dispatch, or synthesise. No nesting.
 
 **This skill ends where its own document ends.** It writes its output — the research report, or the
-approved design — to the repo and attaches it to the Task card, then calls `mark_done`. It loads no
-other skill. `specify` is the writer of the **plan**, and it is started by a fresh session from the
-card, not by this one. That division is what stops two skills from writing one document differently,
-and it is what keeps a research session from rolling on into planning nobody approved yet.
+approved design — to the repo, then loads `wrap-up`, the one skill allowed at the end, to attach it,
+advance the card, and claim the Session. No other skill is loaded. `specify` is the writer of the
+**plan**, and it is started by a fresh session from the card, not by this one. That division is what
+stops two skills from writing one document differently, and it is what keeps a research session from
+rolling on into planning nobody approved yet.
 
 ## Which path?
 
@@ -61,7 +62,7 @@ and it is what keeps a research session from rolling on into planning nobody app
 | **The gap is** | Facts you don't have | Intent you don't have |
 | **Typical ask** | "Compare X and Y", "how does X work", "is this library viable", "what do others do" | "Let's discuss X", "design a feature for Y", "brainstorm Z" |
 | **Answer comes from** | Sources — web, code, papers, dispatched researchers | The user — through questions and trade-offs |
-| **Ends with** | A cited report on disk + its path on the card, then `mark_done` | An approved design doc on disk + its path on the card, then `mark_done` |
+| **Ends with** | A cited report on disk, its path on the card, then `wrap-up` | An approved design doc on disk, its path on the card, then `wrap-up` |
 
 **Choose on what's missing, not on the verb.** "Should we use Postgres or Postgres + pgvector?" is
 Path A even though the user said "should we" — the answer is in the world, not in their head.
@@ -274,18 +275,26 @@ ask({
 
 ## Phase 5: Deliver (after `ask()` responds)
 
-Every path below ends the same way once its writes are done: **call `mark_done`** — it flags this
-Session as finished, hands it to a person for review, and **it is the only way this card moves
-forward**. Its one optional argument `outcome` names which transition to follow when this column has
-more than one wired out of it; leave it out to take the first. Read its answer — it names the column
-the card advanced to, or says plainly why the card stayed where it was. It is the last call of
-the session. Nothing is loaded after it.
+Every path below ends the same way once its own writes are done: **load `wrap-up` with the closing
+manifest below.** It attaches the document, verifies the write, advances the card, and claims the Session
+done — the attach/verify/claim mechanics are its job, not yours. What stays yours is authorship: you write
+the report, you decide its path and key, and you pass them over. Nothing is loaded after `wrap-up`.
+
+```
+wrap-up:
+  skill:         research
+  card:          <id from the <task> block>
+  deliverables:
+    - path: docs/research/<name>.md   kind: location   key: research   spec_path: yes
+  claim:         yes
+  next:          "a person reads the report on the card and decides the next step"
+```
 
 | Choice | Action |
 |---|---|
-| **Write the report and attach it** (default) | 1. Write the report to `docs/research/<descriptive-name>.md` (front-matter below). **Do NOT re-print it — the draft was already shown.** 2. Make sure git tracks it (`git ls-files --error-unmatch <path>`; add it on the working branch if not). 3. Attach its **path** to the card (location attachment: the body is the repo path, not the report's contents) and set `spec_path` to the same path — [Durable Capture](guides/guide-durable-capture.md), key `research`. 4. Offer the tracker mirror — the ask in [Durable Capture](guides/guide-durable-capture.md); skip when no tracker was found. 5. **Clear the todo list**, state the report path in one line, then `mark_done`. |
-| **Just talk** | **Stop.** Say one line — findings are above, I'm here. Write nothing. The user drives from here. No `mark_done`: the session is not finished, the user is still reacting. |
-| **Hand it forward** | Deliver first (steps 1–4 above). The next column is **forward**, and forward is `mark_done`, not `move_task` — so load `move-task` for the artifact checkpoint, attach everything and verify with `get_task`, then **`mark_done`**: that claim *is* the forward move. Read its answer: it names the column the card advanced to, or says the column is not automatic and a person moves it (the card carries an amber bell). Tell the user the destination by the **label from `list_board`**, never by a slug or the word "Approved". Do **not** `move_task` to it — a forward `move_task` is refused even on a default board. **Then stop — do not load `specify` or `implement`.** |
+| **Write the report and attach it** (default) | 1. Write the report to `docs/research/<descriptive-name>.md` (front-matter below). **Do NOT re-print it — the draft was already shown.** 2. Offer the tracker mirror — the ask in [Durable Capture](guides/guide-durable-capture.md); skip when no tracker was found. 3. Load `wrap-up` with the manifest above. It tracks the file, attaches the path as `research`, sets `spec_path`, checkpoints, and calls `mark_done`. **Then stop — do not load `specify` or `implement`.** |
+| **Just talk** | **Stop.** Say one line — findings are above, I'm here. Write nothing, wrap up nothing. The user drives from here, and the Session stays open: no `wrap-up`, no `mark_done`. |
+| **Hand it forward** | Same as the default — the deliverable *is* the handoff, and forward out of this column is `mark_done`, which `wrap-up` calls. `move_task` is only for a backward or sideways move, and it starts nothing. **Then stop — do not load `specify` or `implement`.** |
 | **Targeted deep-dive** | Dispatch more researchers on the named gaps → re-synthesise → Phase 4 |
 | **Add a dimension** | Dispatch a new angle → re-synthesise → Phase 4 |
 | **Reframe** | Back to Phase 0 with the revised question |
@@ -312,9 +321,9 @@ the bridge, not a skill loaded on top of this one.
 
 **No card** (no `<task>` block): write the report, then say in one line that it has no card, so nothing is
 attached and no `spec_path` was set — per [Durable Capture](guides/guide-durable-capture.md), offer to
-create a card for it and only create one on the user's say-so. Either way `mark_done` afterwards: the file
-on disk is still the deliverable. Never fall back to the repo for a *plan*; the report already lives in
-the repo.
+create a card for it and only create one on the user's say-so. Then load `wrap-up` with the manifest and an
+empty `card:`; it skips every board step and still closes the Session. Never fall back to the repo for a
+*plan*; the report already lives in the repo.
 
 ---
 
@@ -323,7 +332,7 @@ the repo.
 Turn an idea into an approved design through dialogue. No code and no **plan** here — the plan (the
 numbered HOW-IN-ORDER tasks) belongs to `specify`, in a session started from the card. What this path
 *does* write is the approved design itself: a design doc in `docs/research/`, its path on the card, then
-`mark_done`. That doc is the handoff `specify` reads.
+`wrap-up`. That doc is the handoff `specify` reads.
 
 ## B0. Pre-check the existing doc (before the design flow)
 
@@ -343,10 +352,10 @@ Look for the existing plan and branch on its front-matter `status`. With a card,
       { label: "No action for now" }
     ] }] })
   ```
-  Mirror or revise → do it, then `mark_done`. No action → stop without writing.
+  Mirror or revise → do it, then `wrap-up`. No action → stop without writing.
 - **`status: committed`** (a plan exists) → do not re-run the design flow, do not offer to plan, and do
   not approve anything: approval is `specify`'s HARD BREAK, in its own session. Offer `Revise the design`
-  / `Mirror to the tracker` / `No action for now`, say where the plan lives, and end on `mark_done`.
+  / `Mirror to the tracker` / `No action for now`, say where the plan lives, and end on `wrap-up`.
 
 ## B1. Settle the domain language first
 
@@ -386,7 +395,7 @@ Multiple-choice options. One question per `ask` call.
 > [Durable Capture](guides/guide-durable-capture.md) — capture inline, don't batch, and don't force it
 > when neither applies.
 
-## B6. Design approved → write it, attach it, `mark_done`
+## B6. Design approved → write it, then `wrap-up`
 
 Present the full design once, in chat. **Do not write the plan here** — the plan is the numbered
 task-level breakdown, and `specify` is its only writer, in its own session. What you write now is the
@@ -397,51 +406,58 @@ task-level breakdown, and `specify` is its only writer, in its own session. What
    terminology, the approach chosen and why, the rejected options with their trade-offs, the boundaries
    and interfaces, and an **Open questions / next step** section naming what planning must decide.
    Name the `<topic>` in one line so the next session names its scratch dir and card key the same way.
-2. **Track it** — `git ls-files --error-unmatch <path>`, add it on the working branch if untracked.
-3. **Attach its path** to the card as a location attachment and set `spec_path` to the same path —
-   [Durable Capture](guides/guide-durable-capture.md). Key: `research` when this run produced no report
-   of its own; if a Path A report is already attached under `research`, use the `<topic>` key instead and
-   leave `research` pointing at the report — never collapse two documents into one key.
-4. **Offer the tracker mirror** — the ask in [Durable Capture](guides/guide-durable-capture.md); skip when
+2. **Offer the tracker mirror** — the ask in [Durable Capture](guides/guide-durable-capture.md); skip when
    no tracker was found.
-5. **Clear the todo list**, say the doc path in one line, then **`mark_done`**. Planning is the next
-   session's job: it starts from the card, reads `spec_path`, and finds the design there.
+3. **Load `wrap-up`** with the manifest:
+
+   ```
+   wrap-up:
+     skill:         research (Path B)
+     card:          <id from the <task> block>
+     deliverables:
+       - path: docs/research/<topic>-design.md   kind: location
+         key: research   # or <topic> when a Path A report already holds `research`
+         spec_path: yes
+     claim:         yes
+     next:          "a fresh Session starts from the card and plans from this design"
+   ```
+
+   It tracks the file, attaches the path, sets `spec_path`, checkpoints, and calls `mark_done`. Planning
+   is that next session's job: it reads `spec_path` and finds the design there.
 
 Do not load `specify` or `implement` from here, whatever the scope. If the user asks for a plan or waves
-now, say the design is on the card and the card's arrow pill starts a session that plans it; if they want
-a card move, offer `move-task` — but a move **forward** out of this column is not `move_task`'s door:
-that verb is refused for forward moves and its refusal names `mark_done`. So a forward hand-off is the
-`mark_done` you are about to call anyway (read its answer: it names where the card went, or says a
-person moves it), and `move_task` is only for a backward or sideways move, which starts nothing. Then
-`mark_done`.
+now, say the design is on the card and the card's arrow pill starts a session that plans it. A move
+**forward** out of this column is not `move_task`'s door — that verb is refused for forward moves and its
+refusal names `mark_done`, which `wrap-up` calls anyway; `move_task` is only for a backward or sideways
+move, and it starts nothing.
 
-**No card:** write the design doc (steps 1–2), say in one line that nothing is attached because no card
-exists, and `mark_done`.
+**No card:** write the design doc (step 1), say in one line that nothing is attached because no card
+exists, and load `wrap-up` with an empty `card:`.
 
 **If the user asks to revise:** go back to the section that needs rework, re-approve, then re-run the
 steps above — the doc is the same file, and `write_artifact` upserts the path.
 
 **If the user wants to stop before approval:** stop. Nothing is written — an unapproved design is not a
 deliverable. If this run produced an ADR or glossary terms, those were already captured (B5). No
-`mark_done` on this branch: the design is unfinished and the user still owns it.
+`wrap-up` on this branch: the design is unfinished and the user still owns it.
 
 ## The hard gate (both paths)
 
 > 🚫 **No code, no `implement`, no implementation skill — until a human has approved, and approval
 > does not decay into a continuation.**
 
-After approval this skill still does not implement, and it does not plan. It writes its own document,
-attaches it, and calls `mark_done`. The next decision point belongs to another skill in another session —
+After approval this skill still does not implement, and it does not plan. It writes its own document and
+loads `wrap-up` to attach it and close the Session. The next decision point belongs to another skill in
+another session —
 `specify`'s HARD BREAK, or `implement`'s one-time consent question (autonomous vs check-in) — reached by
 starting that session from the card. Only an explicit confirmation from the user — or one of those — ever
 leads to implementation work. This is the one rule that survives every restructuring of this skill,
 because every failure mode it prevents is a session that got confident and kept going.
 
-`mark_done` is where this session ends. It flags the Session as done and hands it to a person for
-review, and it is the only door a **forward** card move goes through. Its one optional argument
-`outcome` names which transition to follow when the column has more than one; omit it to take the
-first. It is called **after** the writes, never instead of them, and never on a branch that
-wrote nothing ("just talk", a design abandoned before approval).
+`wrap-up` is where this session ends, and it is the only skill loaded at the end. It owns the closing
+mechanics — attach, verify, checkpoint, `mark_done`, report what the answer said — so this skill states
+what it produced and stops. Call it **after** the writes, never instead of them, and never on a branch
+that wrote nothing ("just talk", a design abandoned before approval).
 
 ---
 
@@ -486,8 +502,8 @@ an approach comparison) · deep = 4-6 ("should we use X or Y?", architecture).
 | Source paywalled / stale | Note it; try an archive; flag as a gap ([Stale Sources](guides/guide-stale-sources.md)) |
 | Depth misjudged | User catches it at the Phase 4 hard stop and chooses deep-dive |
 | Kept going after the answer | Phase 4 is a hard stop. Present, ask, **wait** |
-| Loaded `specify` / `implement` at the end | Wrong. Write the doc, attach the path, `mark_done`. The card is the bridge to the next session |
-| Finished with no report on disk and no card attachment | The findings die with the session. Deliver (Phase 5 steps 1–4), then `mark_done` |
+| Loaded `specify` / `implement` at the end | Wrong. Write the doc, then `wrap-up`. The card is the bridge to the next session |
+| Finished with no report on disk and no card attachment | The findings die with the session. Write the report, then `wrap-up` |
 | Design ran, nothing written | Wrong on both counts — an approved design is written (B6); a design that never got approval writes nothing and stops |
 
 **When to stop** researching is a judgement, not a budget: [When to Stop](guides/guide-when-to-stop.md).
@@ -505,4 +521,4 @@ Report skeleton: [Report Template](assets/research-report-template.md).
 - **Capture decisions and terminology inline** — don't batch, don't skip, don't force.
 - **One writer for the plan.** This skill never writes the plan, to scratch, to the card, or to the repo. `specify` does, in its own session.
 - **Repo for reports, card for plans.** A research report or design doc goes in `docs/research/` and the card holds its path. A plan goes on the card only.
-- **End the session, don't chain it.** Deliver, attach, then `mark_done`. Loading the next skill mid-session is how one run turns into three documents nobody approved in order.
+- **End the session, don't chain it.** Write the document, then `wrap-up` — nothing else. Loading the next skill mid-session is how one run turns into three documents nobody approved in order.

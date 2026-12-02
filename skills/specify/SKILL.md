@@ -336,9 +336,18 @@ If you need to read the whole codebase to be sure, do it. The plan will be execu
 
 `<resolved doc path>` is the doc's scratch file in standalone mode, or the invocation's `target:` in consumed mode.
 
-Fix issues (max 3 rounds).
+**Fix issues (max 3 rounds).** Round 1 is a full review. A round *after* a fix pass is a different
+job, and saying so is what makes it useful: scope it to **verify each fix against the tree** and
+**check the fold-in did not introduce a new error** — an edit made to resolve a finding is itself an
+unverified edit until a round has seen it. In practice a second round finds errors the fixes created
+(a sentence left behind now contradicting the step it describes, a count corrected in one place and not
+its twin, a claim that was true of the old text). Do not re-litigate findings the round already
+resolved, and do not spend the final round on fixes that then go unvetted: if you edit after the last
+round, say in your report that those edits were not reviewed.
 
-**Standalone mode only — attach the plan first.** Plans are not committed; they are card artifacts. Attach the whole document before anything else: `write_artifact(task_id, key: "plan", markdown: <the whole doc as written, spec section included>)`, then `get_artifact` to confirm it landed. The card id is the doc's `task:` key, or the `<task>` block forwarded to you. Re-attach after every reviewer round. The upsert replaces the whole artifact, so if the card already holds a `plan` from an earlier run, read it with `get_artifact` first and refine it rather than replacing it. Because you write spec and plan into one file, the `plan` artifact is the copy that carries both: attach the whole document, not the plan section alone. If an earlier `research` run attached a `spec` or `research` artifact, leave those keys alone: they are the evidence trail, and `plan` is the deliverable. Do not collapse two keys into one. Do not set `spec_path` to the scratch file; if the card's `spec_path` already names a `docs/roadmap/` path, clear it with `edit_task(task_id, spec_path: null)`. No `write_artifact` tool, or no card id → say once that the plan exists only at `<scratch>/plan.md` on this machine, and continue.
+**Standalone mode only — attach the plan first.** Plans are not committed; they are card artifacts. This
+attach happens here rather than being left to `wrap-up`, because the HARD BREAK question tells the user the
+plan *is* on the card — and `wrap-up` re-verifies it at the end regardless. Attach the whole document before anything else: `write_artifact(task_id, key: "plan", markdown: <the whole doc as written, spec section included>)`, then `get_artifact` to confirm it landed. The card id is the doc's `task:` key, or the `<task>` block forwarded to you. Re-attach after every reviewer round. The upsert replaces the whole artifact, so if the card already holds a `plan` from an earlier run, read it with `get_artifact` first and refine it rather than replacing it. Because you write spec and plan into one file, the `plan` artifact is the copy that carries both: attach the whole document, not the plan section alone. If an earlier `research` run attached a `spec` or `research` artifact, leave those keys alone: they are the evidence trail, and `plan` is the deliverable. Do not collapse two keys into one. Do not set `spec_path` to the scratch file; if the card's `spec_path` already names a `docs/roadmap/` path, clear it with `edit_task(task_id, spec_path: null)`. No `write_artifact` tool, or no card id → say once that the plan exists only at `<scratch>/plan.md` on this machine, and continue.
 
 **Standalone mode only — mirror to the issue tracker.** In consumed mode the caller owns the mirror. Resolve the tracker per `research`'s Durable Capture guide (AGENTS.md / CLAUDE.md first, never `git remote`). The card copy is the durable one; the tracker is the review mirror. Reuse the issue already tied to this topic (the doc's `issue:` front-matter key). If GitHub, attach the scratch file with `gh issue artifact create <issue-number> <scratch>/plan.md`, or update it with `gh issue artifact edit <issue-number> <artifact-number> -F <scratch>/plan.md`, falling back to an issue comment if artifact support is unavailable. If Jira, post an update comment via Atlassian MCP. Carry the key forward if no earlier step posted. No tracker found → say so once and continue; this never gates the HARD BREAK.
 
@@ -355,15 +364,21 @@ Fix issues (max 3 rounds).
    block forwarded by the calling skill.
 
    **With a Task card** — the handoff replaces "implement now", so load
-   `move-task` and ask:
+   `wrap-up` and ask. **Read `list_board` and name the columns the way that board labels
+   them** — do not paste a column word from this skill. A card arriving here is usually *already*
+   in the parking lane its `<task stage="…">` names, so "move the card to Approved" is a no-op
+   question, and a Space owner can rename that column to anything (`Ready for Build`, `Approved`,
+   `Groomed` — all the same `slug`). Name the lane the card is in, and take the destination as **the
+   next stage row after it** (rows come back in board order; the rows carry no edge data, so treat it
+   as likely and let `mark_done`'s answer be the fact). Keep the `id` spelling the board matches on:
 
    ```
    ask({
      questions: [{
        id: "move-to-approved",
-       question: "The plan is attached to the card as its `plan` artifact. Move the card to Approved and hand implementation to a fresh Session?",
+       question: "The plan is attached to the card as its `plan` artifact. The card is in \"<real label of its current stage>\". Claim this Session done so the card advances to \"<real label of the destination>\" and a fresh Session picks it up?",
        options: [
-         { label: "Move to Approved — I'll archive this session and launch from the board (recommended)" },
+         { label: "Claim done — advance to \"<real destination label>\" (recommended)" },
          { label: "No — keep the card where it is" },
          { label: "Revise the plan first" }
        ]
@@ -371,11 +386,32 @@ Fix issues (max 3 rounds).
    })
    ```
 
-   On **Move to Approved**: that skill attaches the artifacts, reads the Approved slug off
-   `list_board`, moves the card, verifies with `get_task`, then tells the user to archive
-   this session and click the card's arrow pill on the Tasks board. **Then stop — do not
-   load `implement`.** The whole point is that implementation happens in a fresh Session
+   Never promise what the claim will do. The rows give you `slug` and `label`; the `auto` flag and
+   the destination's `on_enter_skill` decide whether the card actually moves and what launches, and
+   `wrap-up` forbids naming a Skill you have not read there. Say "hand it forward", not "it will
+   start implementing".
+
+   On the **advance** option: load `wrap-up` with the closing manifest. It re-verifies the attach,
+   checkpoints, and calls `mark_done` — the destination is **forward**, and forward is not
+   `move_task`'s door (a model's forward `move_task` is refused, even on a default unconfigured board,
+   and its refusal names `mark_done`). Report what `mark_done`'s answer actually said: either the card
+   advanced (then say so, and that a fresh Session holds the card's artifacts), or the column is not
+   automatic and a person moves the card or clicks its arrow pill on the Tasks board. **Then stop — do
+   not load `implement`.** The whole point is that implementation happens in a fresh Session
    with the card's artifacts, not in this session's leftover context.
+
+   ```
+   wrap-up:
+     skill:         specify
+     card:          <id from the <task> block, or the plan's task: key>
+     deliverables:
+       - path: <scratch>/plan.md   kind: content   key: plan   spec_path: no
+     claim:         yes
+     next:          "a fresh Session starts from the card and implements the plan"
+   ```
+
+   `spec_path: no` is deliberate — the plan is not in the repo, so its `spec_path` stays null (clear a
+   stale `docs/roadmap/...` one with `edit_task(task_id, spec_path: null)`).
 
    **Without a Task card** — nothing to move, so keep the old question:
 
@@ -415,5 +451,7 @@ Fix issues (max 3 rounds).
 | Omitting the `## Parallelisation` verdict | `implement` reads a missing verdict as SERIAL. Declare SERIAL with a reason — a missed parallel opportunity is invisible; a wrong one is not |
 | Declaring a wave because the tasks are *logically* independent | Independence of features is not disjointness of paths. `routes.py`, a shared fixture, or a `mod.rs` collide regardless of how separate the features feel |
 | Letting a wave child certify the combination | Its own worktree proves its own task and cannot see a sibling's. The integrated suite after fan-in is the only measurement of the wave together — and prove it ran tests: a package with no discovered test files still exits 0 |
+| Asking the user to "move the card to Approved" | Read `list_board` and name the real labels. The card is usually already in that lane, and the column may not be called Approved. Forward goes through `wrap-up` → `mark_done`; name the destination, promise nothing about what launches |
+| Treating a fix to a plan as verified because a reviewer asked for it | The fix is a new edit. Send it back through a round scoped to "verify these fixes + did the fold-in break anything" |
 
 More parallelisation mistakes and worked examples: **[Parallelisation Guide](guides/guide-parallelisation.md)**.

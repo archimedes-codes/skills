@@ -448,6 +448,26 @@ A red gate is a fan-in failure, and the fix is parallel too.
 
 When every task's **Status row** reads `done` or `blocked` — read the column, never the session list — run `review`, then `finish`. Before the last commit, write `follow-ups.md` to scratch and attach it to the card as `follow-ups` (a content attachment: the file is scratch-only, so the card holds its contents). Anything deliberately not fixed must be on the card, or it is lost when the run ends. Fold its durable content into `docs/features/` or an ADR before ship, because the card and scratch are not part of the repo. Blocked tasks go into the follow-ups file.
 
+**"Must be on the card" is a record requirement, not permission to defer.** A card is permanent — there is no delete verb — so filing is a cost, not a neutral act. Triage every unfixed finding **before** writing it down.
+
+### Route each unfixed finding to exactly one destination
+
+| Destination | When **all** hold |
+|---|---|
+| **FIX IT IN THIS BRANCH** — one small commit before `finish` | The defect sits in a file this branch already touches **and** the fix is line-scale, not a discovery **and** the facts needed are already in your context. |
+| **APPEND to the standing `CONSOLIDATION:` card** — `get_task` it, add one numbered item, `edit_task(task_id, body: <the whole body with your item added>)`. There is **no append parameter**; `edit_task` replaces the body, so rewrite it whole. | Deferred, but still small and design-free — it just does not belong in *this* branch's review unit. |
+| **CREATE a new card** — `create_task(space_path: <your cwd>, title, body, stage_slug)` | It is real work: needs a design decision, crosses a repo boundary, needs a mutation/gate proof, is a discovery sweep with unmeasured blast radius, or is an epic. |
+
+**Warm context is why this triage exists.** A two-sentence fix costs minutes while you hold the facts and a whole fresh session to re-derive afterwards, because the context that made it cheap is destroyed at `finish`. **If a finding has been carried as a follow-up by two or more previous runs and fixed by none, the card route's success rate on it is measured and zero** — fix it now, or write down why not.
+
+**Never a reason to defer:** reviewer patience, PR size, another gate cycle, your context length, the owner waiting. Name the real reason or fix it.
+
+**The one legitimate reason a small fix does not go in this branch:** it is a different defect class than the branch's stated purpose, and folding it in makes the branch's title false. That is a *review-unit* argument — say so in `follow-ups.md` and route it to the consolidation card, **not** to a new card.
+
+**Stop fixing when** a quick fix reddens the gate or runs past a handful of files — a quick fix that costs a gate cycle was never quick. Route it to the consolidation card with what you learned.
+
+**One consolidation card per Space, a container not a discovery.** On the `list_board(space_path: <your cwd>)` you take before any `create_task`, look for a title starting `CONSOLIDATION:`. If none exists and you hold at least one routed item, create it — a numbered list where each item names its source card. **One item is enough to create it**; do not go hunting for a "nearest standing" card to hang it on, there is no such thing, and a container card is cheap while a new per-finding card is forever. A fix routed here is **not closed** — the source card stays open until the consolidation branch merges it.
+
 **Clear the session list here — you own this; `review` and `finish` do not do it.** Do it after the follow-ups content is folded and before `finish` runs, so the owner sees the run close rather than vanish.
 
 ---
@@ -491,6 +511,9 @@ A wave-mode statement (`Executing SERIALLY — …`) is a statement, not an ask,
 | Applying the ≤4 wave cap to planners | The cap is for build cost — per-worktree dependency installs and shared global caches. Planning is read-only — fan it out to the width of the graph |
 | Session list never built, or updated in a batch at the end | The list is the owner's only live view of a run that can span hours and waves. Unbuilt, the run looks stalled and gets interrupted mid-wave; batched, it lies about which tasks are finished |
 | Session list says complete, Status row cannot read `done` | Two artifacts disagreeing is the exact failure the truthfulness rules exist to prevent — the next iteration trusts the file and the owner trusts the list, and both are wrong about different tasks |
+| Reading "must be on the card, or it is lost" as licence to file instead of fix | Step 8's triage table routes each finding. A line-scale fix in a file the branch already touches is cheaper now than re-derived in a fresh session; the card is permanent and the backlog is monotonic |
+| A new card for a deferred-but-small fix | Append it to the standing `CONSOLIDATION:` card. One card per Space, `edit_task` onto it — a card you create is forever |
+| "Too many files for the reviewer" / "tired" / "another gate cycle" as a deferral reason | Not reasons. Name the real one (different defect class → wrong review unit) or fix it |
 | Asking "which plan?" when a `<task>` block named one | The card's `plan` artifact IS the plan and is usually the only durable copy |
 
 **Violating the letter of these rules is violating their spirit.** "I'll note the phase status once, it's obvious" is how four contradictory headings got written.

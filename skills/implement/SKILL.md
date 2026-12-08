@@ -566,7 +566,7 @@ run's recorded answer, then the project's standing answer, then ask.
 
 **Autonomous mode** — never ask the owner again, except for:
 - a Step 2 merge or re-cut that adds or drops approved scope;
-- `review`'s Phase 8 delivery decision (open a PR / merge), and `finish`'s merge gates — an ambiguous merge mode (`finish` Step 1) and **pending human reviewers** (`finish` Step 3, "Wait for review" / "Merge anyway"). Never auto-merge over an unsubmitted human review: that ask exists precisely so you cannot, and **no standing answer covers it** — `approval: auto-approve` stops at every other gate and not this one.
+- `review`'s Phase 8 delivery decision (open a PR / merge), and `finish`'s merge gates — an ambiguous merge mode (`finish` Step 0) and **pending human reviewers** (`finish` Step 2, "Wait for review" / "Merge anyway"). Never auto-merge over an unsubmitted human review on your own initiative: that ask exists so you cannot. It is pre-answerable **only** by the opt-in `pending-reviewers` key (`wait` / `merge-anyway`) — `approval: auto-approve` stops at every other gate and not this one. `merge-anyway` requires the one-line record naming the key and the reviewer.
 
 Otherwise decide, record the decision and its evidence, and continue.
 

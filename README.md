@@ -77,16 +77,32 @@ Subagents the skills dispatch by name:
 Link the skills and agents where your harness reads them:
 
 ```bash
-git clone git@github.com:archimedes-codes/skills.git ~/.agents/kit
-ln -s ~/.agents/kit/skills ~/.claude/skills        # or link individual skills
-ln -s ~/.agents/kit/agents ~/.config/opencode/agents
+git clone git@github.com:archimedes-codes/skills.git ~/Coding/Archimedes/skills
+cd ~/Coding/Archimedes/skills
+./scripts/install.sh --dry-run    # show what it would do
+./scripts/install.sh
 ```
+
+**Link, never copy.** A copied `SKILL.md` drifts the moment either side is edited, and the agent keeps
+loading the stale one with no error anywhere — the failure this repo actually shipped for months. The
+installer replaces each skill directory with a symlink into the checkout, so one file serves every
+harness path.
+
+**The installer never destroys a skill it does not own.** `~/.agents/skills` is a shared directory:
+skills installed from elsewhere live beside the kit's and must survive. It therefore replaces only
+this repo's own skills, keeps a real directory that *differs* from the kit (that is either a stale
+copy or uncommitted work, and it cannot tell which), and skips the whole root if it is a symlink to
+somewhere else. `--replace-copies` overrides the differing-directory case once you know the tree is
+clean.
+
+Link the agents too — `./scripts/install.sh` does this, into `~/.config/opencode/agents`.
 
 ## Layout
 
 ```
-agents/   subagent definitions (explore, general, researcher, reviewer)
-skills/   one directory per skill: SKILL.md plus its guides, checklists and templates
+agents/    subagent definitions (explore, general, researcher, reviewer)
+skills/    one directory per skill: SKILL.md plus its guides, checklists and templates
+scripts/   install.sh — links the above into the harness directories
 ```
 
 ## Contributing

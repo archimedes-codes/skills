@@ -35,6 +35,7 @@ A **key** names a fork. A **value** is one of that fork's legal options, spelled
 | `tracker-mirror` | `research` Phase 5, `specify`, Durable Capture | `github-issue`, `jira`, `skip` | "Create a GitHub issue and file it there?" |
 | `approval` | `specify` HARD BREAK, `research` Phase 4 | `ask`, `auto-approve` | The human approval gates |
 | `next-after-audit` | `codebase-improvement` Phase 6 | `implement`, `save`, `revise` | The audit's pipeline handoff |
+| `pending-reviewers` | `finish` Step 2 — **opt-in, never implied** | `wait`, `merge-anyway` | Merging over a pending human review |
 
 **One fork per key. There is no umbrella key.** A single `auto: everything` line is the tempting
 shortcut and it is the wrong one: it makes an agent's later decisions unauditable, because you
@@ -48,11 +49,18 @@ written down or the next reader cannot tell them apart.
 
 ### The one fork deliberately left uncovered
 
-`finish` Step 2's **pending human reviewers** — *"Wait for review" / "Merge anyway"* — has no key,
-so **`approval: auto-approve` does not cover it.** Every other fork in this table is recoverable:
-a wrong `delivery` costs a branch, a wrong `after-tasks` costs a review cycle. Merging over a
-pending human review bypasses a person's process, and that gate exists precisely so the agent cannot
-route around it. Opting in takes its own explicit line, never an umbrella one.
+`finish` Step 2's **pending human reviewers** — *"Wait for review" / "Merge anyway"* — has no key in
+the table above, so **`approval: auto-approve` does not cover it.** Every other fork here is
+recoverable: a wrong `delivery` costs a branch, a wrong `after-tasks` costs a review cycle. Merging
+over a pending human review bypasses a person's process, and that gate exists precisely so the agent
+cannot route around it.
+
+**It is still pre-answerable, but only by its own explicit key.** A repo that wants it must write
+`pending-reviewers: merge-anyway` (or `wait`) under `## Standing answers` — one line, one fork, never
+an umbrella. `approval: auto-approve` does **not** imply it, and no other key does either. `wait` is
+the honest default: it stops the merge, reports what is outstanding, and hands the card to a person.
+
+A value that is neither `wait` nor `merge-anyway` is not an answer — ask.
 
 ## Precedence — evaluated before every `ask`
 
@@ -162,5 +170,5 @@ tracker-mirror: github-issue
 - **`approval: auto-approve` is genuinely risky and it is in the table.** It pre-answers `specify`'s
   HARD BREAK and `research`'s Phase 4 stop — the two gates whose whole job is a human looking at the
   output before it moves. That is a deliberate choice made by the repo's owner, recorded in
-  `AGENTS.md`, and version-controlled; it is not a default, and the one irreversible fork
-  (`pending-reviewers`) is excluded from it.
+  `AGENTS.md`, and version-controlled; it is not a default. `pending-reviewers` is excluded from it
+  and must be opted into by name.

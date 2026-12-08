@@ -27,7 +27,7 @@ Main Agent (Finish Orchestrator)
   │        ├── Fix any issues & resolve threads
   │        └── Watch CI checks to completion (no main agent polling!)
   │
-  ├── 2. If pending human reviewers: Prompt user (ask tool)  ← NEVER pre-answered; no standing key covers it
+  ├── 2. If pending human reviewers: Prompt user (ask tool)  ← opt-in key only; approval: does NOT cover it
   │
   ├── 3. Merge PR (`gh pr merge --squash --delete-branch`) — local+remote, unless a worktree holds it
   │        ├── 🔒 GATE: PR must be TOTALLY GREEN — every check passed, none missing/queued/SKIPPED
@@ -53,9 +53,9 @@ Main Agent (Finish Orchestrator)
 - Work is incomplete — finish implementation first
 
 **Standing answers:** read `AGENTS.md` for `## Standing answers` before any `ask` in this skill. This
-skill owns `merge-mode`; it inherits `delivery` from the handoff it was called with. **The pending-human-reviewer
-prompt is deliberately excluded from every key** — it asks every run.
-[Standing Answers](../research/guides/guide-standing-answers.md).
+skill owns `merge-mode` and, by opt-in only, `pending-reviewers` (`wait` / `merge-anyway`); it inherits
+`delivery` from the handoff it was called with. **`approval: auto-approve` does not cover the
+pending-reviewer fork** — it needs its own line. [Standing Answers](../research/guides/guide-standing-answers.md).
 
 ---
 
@@ -170,9 +170,17 @@ subagent({
 Review the subagent's readiness report:
 
 - **If pending human review requests exist:**
-  **This is the one fork in the pipeline that no standing answer covers** — `approval: auto-approve`
-  and every other key stop here. Merging over a pending human review bypasses a person's process, and
-  this gate exists so the agent cannot route around it. Ask, every run.
+  **No umbrella key covers this** — `approval: auto-approve` stops here, and neither does any other.
+  Merging over a pending human review bypasses a person's process, and this gate exists so the agent
+  cannot route around it. So it asks **unless** `AGENTS.md` opts in by name:
+
+  - `pending-reviewers: wait` → do not merge. Report who is outstanding and stop. This is the default
+    behaviour and the safe one; the key exists so a repo can state it rather than have it assumed.
+  - `pending-reviewers: merge-anyway` → merge, and say in one line that you did so against a pending
+    review, naming the key and the reviewer. That line is mandatory: it is the only record that the
+    gate was crossed on purpose.
+  - **Key absent, or a value outside those two → ask.** Never infer this fork from `approval`, and
+    never infer it from a reviewer being a bot.
 
   Ask the user via `ask`:
   ```typescript

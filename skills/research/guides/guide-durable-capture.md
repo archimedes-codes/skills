@@ -165,7 +165,13 @@ so. Do not emulate an artifact by writing a file into the repo.
 
 Only after the document is attached. If no tracker was found, skip — this never gates anything.
 
-Ask first. The file is `<scratch>/plan.md` for a plan and `docs/research/<name>.md` for a report:
+**A standing answer pre-answers this.** `AGENTS.md` holding `tracker-mirror` (`github-issue` /
+`jira` / `skip`) is the fork already answered: act on it, then say in one line that you did
+(`Mirroring to the tracker per `tracker-mirror: github-issue` from AGENTS.md.`). `skip` means no
+ask and no mirror, silently beyond that one line. A value that is none of the three is not this
+fork's answer — ask. See [Standing Answers](guide-standing-answers.md).
+
+With no standing answer, ask. The file is `<scratch>/plan.md` for a plan and `docs/research/<name>.md` for a report:
 
 ```
 ask({
@@ -174,8 +180,10 @@ ask({
     question: "The <plan|report> is attached to the card and saved at <path>. Create or mirror to a GitHub issue?",
     options: [
       { label: "Create or update issue and attach the artifact (recommended)" },
-      { label: "Skip — keep it on the card only" }
-    ]
+      { label: "Skip — keep it on the card only" },
+      { label: "Always do this — record it in AGENTS.md" }
+    ],
+    description: "**Always do this** writes `tracker-mirror: github-issue` (or `skip`, whichever you picked) into `## Standing answers` in `AGENTS.md`, appends it, and commits it in this turn. No second confirmation — selecting it IS the say-so."
   }]
 })
 ```

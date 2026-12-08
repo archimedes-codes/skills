@@ -10,6 +10,13 @@ mode: autonomous           # autonomous | checkin — the ONE Step 0 consent ans
                            #   resumed session never re-asks. autonomous = no mid-loop questions
                            #   (the scope-change gate and the review/finish shipping gates are the
                            #   documented exceptions); checkin = report each Step 6 gate and wait.
+                           #   READ THIS FIELD BACK ON RESUME — it is not write-only. A resumed run
+                           #   finding `mode:` here does NOT ask the Step 0 question again; it acts on
+                           #   the value and says so in one line. This outranks `mode` in AGENTS.md,
+                           #   because a run's own recorded answer is more specific than the repo's.
+                           #   A `delivery:` line here (if present) is the same kind of record — it is
+                           #   the answer to the Review → PR → Finish fork, and `review`/`finish` act
+                           #   on it instead of asking.
 updated: YYYY-MM-DD
 ---
 

@@ -27,7 +27,7 @@ Main Agent (Finish Orchestrator)
   │        ├── Fix any issues & resolve threads
   │        └── Watch CI checks to completion (no main agent polling!)
   │
-  ├── 2. If pending human reviewers: Prompt user (ask tool)
+  ├── 2. If pending human reviewers: Prompt user (ask tool)  ← NEVER pre-answered; no standing key covers it
   │
   ├── 3. Merge PR (`gh pr merge --squash --delete-branch`) — local+remote, unless a worktree holds it
   │        └── confirm the LOCAL branch actually went
@@ -50,6 +50,11 @@ Main Agent (Finish Orchestrator)
 **Don't use when:**
 - Design isn't approved yet — use `research` (its Path B)
 - Work is incomplete — finish implementation first
+
+**Standing answers:** read `AGENTS.md` for `## Standing answers` before any `ask` in this skill. This
+skill owns `merge-mode`; it inherits `delivery` from the handoff it was called with. **The pending-human-reviewer
+prompt is deliberately excluded from every key** — it asks every run.
+[Standing Answers](../research/guides/guide-standing-answers.md).
 
 ---
 
@@ -106,6 +111,13 @@ checkout (it is the first entry), and the user can run `finish` there with `git 
 > 🔒 **Gate: do not run any merge, push, or branch delete until that check prints PRIMARY.**
 
 > **When no PR exists:** If context is clear (e.g., clean review completed on a feature branch), proceed with direct merge. If ambiguous, ask the user using `ask`:
+>
+> **Two things settle this before you ask.** An inherited decision — `implement` and `review` name the
+> delivery fork in the handoff they pass down — and a standing answer in `AGENTS.md` (`merge-mode`:
+> `pr-then-merge` / `direct`, or `delivery`: `open-pr` / `merge`). Either one means act and say which
+> you acted on, in one line. A value outside the legal set is not an answer: ask. See
+> [Standing Answers](../research/guides/guide-standing-answers.md).
+>
 > ```typescript
 > ask({
 >   questions: [{
@@ -114,9 +126,10 @@ checkout (it is the first entry), and the user can run `finish` there with `git 
 >     options: [
 >       { label: "Open a PR then merge" },
 >       { label: "Merge directly without PR" },
->       { label: "Cancel" }
+>       { label: "Cancel" },
+>       { label: "Always do this — record it in AGENTS.md" }
 >     ],
->     recommended: 0
+>     description: "**Always do this** writes `merge-mode: pr-then-merge` or `merge-mode: direct` under `## Standing answers` in `AGENTS.md`, appends and commits it in this turn — no second confirmation."
 >   }]
 > })
 > ```
@@ -152,6 +165,10 @@ subagent({
 Review the subagent's readiness report:
 
 - **If pending human review requests exist:**
+  **This is the one fork in the pipeline that no standing answer covers** — `approval: auto-approve`
+  and every other key stop here. Merging over a pending human review bypasses a person's process, and
+  this gate exists so the agent cannot route around it. Ask, every run.
+
   Ask the user via `ask`:
   ```typescript
   ask({

@@ -71,6 +71,12 @@ owns every sub-agent. In consumed mode:
 
 ## Input
 
+**Read `AGENTS.md` / `CLAUDE.md` before you ask anything.** If it holds `## Standing answers`, some of
+the forks below are already answered there and you act instead of asking — see
+[Standing Answers](../research/guides/guide-standing-answers.md). This skill owns two: `approval` at
+the HARD BREAK, and `tracker-mirror` at the mirror step. An instruction given in this conversation
+outranks both.
+
 Three things can arrive. **A missing plan is the normal case, not an error** — `research` deliberately
 writes no plan, so a handoff from it has nothing to read. The input is the handoff text.
 
@@ -349,13 +355,20 @@ round, say in your report that those edits were not reviewed.
 attach happens here rather than being left to `wrap-up`, because the HARD BREAK question tells the user the
 plan *is* on the card — and `wrap-up` re-verifies it at the end regardless. Attach the whole document before anything else: `write_artifact(task_id, key: "plan", markdown: <the whole doc as written, spec section included>)`, then `get_artifact` to confirm it landed. The card id is the doc's `task:` key, or the `<task>` block forwarded to you. Re-attach after every reviewer round. The upsert replaces the whole artifact, so if the card already holds a `plan` from an earlier run, read it with `get_artifact` first and refine it rather than replacing it. Because you write spec and plan into one file, the `plan` artifact is the copy that carries both: attach the whole document, not the plan section alone. If an earlier `research` run attached a `spec` or `research` artifact, leave those keys alone: they are the evidence trail, and `plan` is the deliverable. Do not collapse two keys into one. Do not set `spec_path` to the scratch file; if the card's `spec_path` already names a `docs/roadmap/` path, clear it with `edit_task(task_id, spec_path: null)`. No `write_artifact` tool, or no card id → say once that the plan exists only at `<scratch>/plan.md` on this machine, and continue.
 
-**Standalone mode only — mirror to the issue tracker.** In consumed mode the caller owns the mirror. Resolve the tracker per `research`'s Durable Capture guide (AGENTS.md / CLAUDE.md first, never `git remote`). The card copy is the durable one; the tracker is the review mirror. Reuse the issue already tied to this topic (the doc's `issue:` front-matter key). If GitHub, attach the scratch file with `gh issue artifact create <issue-number> <scratch>/plan.md`, or update it with `gh issue artifact edit <issue-number> <artifact-number> -F <scratch>/plan.md`, falling back to an issue comment if artifact support is unavailable. If Jira, post an update comment via Atlassian MCP. Carry the key forward if no earlier step posted. No tracker found → say so once and continue; this never gates the HARD BREAK.
+**Standalone mode only — mirror to the issue tracker.** In consumed mode the caller owns the mirror. Resolve the tracker per `research`'s Durable Capture guide (AGENTS.md / CLAUDE.md first, never `git remote`). **`tracker-mirror` in `AGENTS.md` pre-answers the mirror ask** — `skip` means no mirror and no question, the other two pick the tracker; a value outside `github-issue` / `jira` / `skip` is not an answer, ask instead. The card copy is the durable one; the tracker is the review mirror. Reuse the issue already tied to this topic (the doc's `issue:` front-matter key). If GitHub, attach the scratch file with `gh issue artifact create <issue-number> <scratch>/plan.md`, or update it with `gh issue artifact edit <issue-number> <artifact-number> -F <scratch>/plan.md`, falling back to an issue comment if artifact support is unavailable. If Jira, post an update comment via Atlassian MCP. Carry the key forward if no earlier step posted. No tracker found → say so once and continue; this never gates the HARD BREAK.
 
 **CRITICAL: Do NOT begin implementing any tasks in the plan. The `specify` skill ends once the plan is vetted and presented to the user. The plan is handed off to the `implement` skill, which will ask the user to confirm plan selection before executing.**
 
 **In consumed mode, skip the HARD BREAK below** — do not ask, do not load `implement` (its COARSE path is what dispatched you — loading it recurses); return control to the caller. **The reviewer dispatch above runs only if you actually have a `subagent` tool** (true standalone, false when you are the consumed-mode child) — when you do not, the caller (`implement`'s COARSE path) vets the plan you wrote; never report a vet you did not run as one you did.
 
 **HARD BREAK — STOP here and ask. Do NOT continue into implementation on your own.**
+
+> **The standing answer to this gate is `approval`.** `AGENTS.md` holding `approval: auto-approve`
+> pre-answers it: attach the plan, claim the Session done, say in one line that you acted on
+> `approval: auto-approve` from `AGENTS.md`, and stop there — **do not load `implement`**, on this
+> branch either. The gate's second half ("only load `implement` on explicit user confirmation") is
+> about *this session starting to build*, and nothing pre-answers it. `approval: ask`, a value that
+> is not one of the two, or no key at all → ask as written below.
 
 1. **Clear the todo list** — use `manage_todo_list` to remove all entries now that planning is complete.
 2. Tell the user the plan is ready (card and artifact key, or the scratch path if there is no card) and give a one-line summary.
@@ -380,8 +393,10 @@ plan *is* on the card — and `wrap-up` re-verifies it at the end regardless. At
        options: [
          { label: "Claim done — advance to \"<real destination label>\" (recommended)" },
          { label: "No — keep the card where it is" },
-         { label: "Revise the plan first" }
-       ]
+         { label: "Revise the plan first" },
+         { label: "Always do this — record it in AGENTS.md" }
+       ],
+       description: "**Always do this:** acts on the choice now, then prints, appends and commits the matching line under `## Standing answers` in `AGENTS.md` in this turn — no second confirmation, selecting it IS the say-so. The pre-answerable forks here are `approval` (`auto-approve` stops asking at this gate) and `tracker-mirror` (`github-issue` / `jira` / `skip`, which pre-answers the mirror step)."
      }]
    })
    ```
@@ -423,8 +438,10 @@ plan *is* on the card — and `wrap-up` re-verifies it at the end regardless. At
        options: [
          { label: "Yes — start implementation (load implement skill)" },
          { label: "No — hold the plan for later" },
-         { label: "Revise the plan first" }
-       ]
+         { label: "Revise the plan first" },
+         { label: "Always do this — record it in AGENTS.md" }
+       ],
+       description: "**Always do this:** appends the matching line to `## Standing answers` in `AGENTS.md` and commits it in this turn. Note what it cannot pre-answer: `approval: auto-approve` stops the asking, but it never routes HERE — starting to build in THIS session is not a standing answer's to make."
      }]
    })
    ```
@@ -452,6 +469,7 @@ plan *is* on the card — and `wrap-up` re-verifies it at the end regardless. At
 | Declaring a wave because the tasks are *logically* independent | Independence of features is not disjointness of paths. `routes.py`, a shared fixture, or a `mod.rs` collide regardless of how separate the features feel |
 | Letting a wave child certify the combination | Its own worktree proves its own task and cannot see a sibling's. The integrated suite after fan-in is the only measurement of the wave together — and prove it ran tests: a package with no discovered test files still exits 0 |
 | Asking the user to "move the card to Approved" | Read `list_board` and name the real labels. The card is usually already in that lane, and the column may not be called Approved. Forward goes through `wrap-up` → `mark_done`; name the destination, promise nothing about what launches |
+| Asking a fork `AGENTS.md` has already answered | Read `## Standing answers` before the HARD BREAK and the mirror step. Act, and say in one line which key you acted on — a silent decision is the same failure the ask was avoiding |
 | Treating a fix to a plan as verified because a reviewer asked for it | The fix is a new edit. Send it back through a round scoped to "verify these fixes + did the fold-in break anything" |
 
 More parallelisation mistakes and worked examples: **[Parallelisation Guide](guides/guide-parallelisation.md)**.

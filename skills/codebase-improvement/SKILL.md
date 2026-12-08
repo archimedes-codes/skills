@@ -145,6 +145,11 @@ After all findings discussed, present the approved backlog + any remaining defer
 
 ### Phase 6: Pipeline Handoff
 
+**A standing answer settles this fork.** `AGENTS.md` holding `next-after-audit` (`implement` /
+`save` / `revise`) is the question already answered — act on it and say which key you acted on, in one
+line. A value outside those three is not an answer: ask. An instruction given in this conversation
+outranks it. [Standing Answers](../research/guides/guide-standing-answers.md).
+
 ```
 ask({
   questions: [{
@@ -153,8 +158,10 @@ ask({
     options: [
       { label: "Decompose the approved backlog and run it in waves (load implement skill)" },
       { label: "Save report for later" },
-      { label: "Revise findings" }
-    ]
+      { label: "Revise findings" },
+      { label: "Always do this — record it in AGENTS.md" }
+    ],
+    description: "**Always do this** writes `next-after-audit: implement` (or `save` / `revise`) under `## Standing answers` in `AGENTS.md`, appends and commits it in this turn — no second confirmation."
   }]
 })
 ```

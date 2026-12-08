@@ -48,6 +48,8 @@ Main agent (YOU — running this skill)
 
 **Subagents never interact with the user.** The reviewer returns findings as a report. The general subagent applies fixes. Only the main agent calls `ask()` — and only once at the end (Phase 8).
 
+**Phase 8 is usually not an ask at all.** The delivery decision (PR vs merge) is answered upstream by `implement`, or by a standing answer in `AGENTS.md`; check both before asking. See [Standing Answers](../research/guides/guide-standing-answers.md).
+
 ## Workflow
 
 ### Phase 1: Dispatch explore subagent(s)
@@ -168,7 +170,17 @@ Stop the loop if **any** of these are true:
 
 ### Phase 8: Final Ask
 
-After the loop exits, present a summary and ask:
+**Before asking anything, check whether the delivery decision has already been made.** `implement`
+loads this skill knowing what the owner chose, and it says so in the handoff it passes down
+(`DELIVERY DECISION — already made, do not re-ask: …`). If that line is here, **act on it and say so
+in one line.** Do not ask again — this is the second ask on a question already answered, which is the
+exact thing that made the pipeline annoying.
+
+If no handoff line exists, `AGENTS.md` may still hold the answer as `delivery` (`open-pr` /
+`merge`) — see [Standing Answers](../research/guides/guide-standing-answers.md). Act on it, and say
+which key you acted on. A value that is neither option is not an answer: ask.
+
+Only then, if neither answered it, ask. After the loop exits, present a summary and ask:
 
 ```
 ask({
@@ -177,9 +189,10 @@ ask({
     question: "Review loop complete. X findings resolved, Y remaining. What would you like to do?",
     options: [
       { label: "Open a PR" },
-      { label: "Merge to main" }
+      { label: "Merge to main" },
+      { label: "Always do this — record it in AGENTS.md" }
     ],
-    description: "**Summary:**\n- Iterations: N\n- Findings resolved: X\n- Remaining: Y (all informational/suggestions)\n\n**Note:** 'Open a PR' pushes the branch and creates a PR. 'Merge to main' uses the finish skill to merge and sync."
+    description: "**Summary:**\n- Iterations: N\n- Findings resolved: X\n- Remaining: Y (all informational/suggestions)\n\n**Note:** 'Open a PR' pushes the branch and creates a PR. 'Merge to main' uses the finish skill to merge and sync.\n\n**Always do this** writes `delivery: open-pr` or `delivery: merge` under `## Standing answers` in `AGENTS.md`, appends and commits it in this turn — no second confirmation. This is the fork `implement` calls `after-tasks`; a standing answer on either key ends the re-ask."
   }]
 })
 ```
@@ -241,7 +254,7 @@ When selected:
 | 5 | Fix findings via `general` subagents | Dispatch one subagent per actionable finding |
 | 6 | Loop back to Phase 3 | Re-review until zero actionable or max iterations |
 | 7 | Exit conditions met | Present summary of resolved/remaining findings |
-| 8 | `ask()` — Open a PR or Merge to main | Final user decision |
+| 8 | Deliver — Open a PR or Merge to main | Final decision: inherited from `implement`'s handoff, then `delivery` in `AGENTS.md`, and only then `ask()` |
 
 ## Common Mistakes
 
@@ -250,6 +263,7 @@ When selected:
 | Running review once and stopping | Loop back to Phase 3 after fixes until zero actionable findings |
 | Fixing code directly instead of dispatching a subagent | The main agent must delegate ALL code fixes to `general` subagents — never edit files in your own context |
 | Having the reviewer fix code | The reviewer only returns reports — use `general` for fixes |
+| Phase 8 asks what the handoff or `AGENTS.md` already answered | The delivery fork is decided upstream or by a standing answer. Act on it and name the source in one line — re-asking is the failure this rule exists to end |
 | Calling `ask()` after each review iteration | Only call `ask()` once at Phase 8 (after the loop exits) |
 | Exceeding max iterations | Stop at 5 iterations and report remaining findings |
 | Skipping informational findings entirely | Note 💡 Suggestions, 📚 Learning, and 🎉 Praise in the final summary

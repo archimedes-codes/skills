@@ -11,6 +11,13 @@ description: Use when an approved body of work must be executed — a written im
 
 Two paths share one set of execution primitives. They differ in **memory and autonomy**, not in mechanics.
 
+> **Before any `ask` in this skill, read `AGENTS.md` / `CLAUDE.md` for `## Standing answers`.**
+> A fork it answers is acted on, not asked — and acted on **loudly**, in one line naming the key.
+> This skill owns `mode` (COARSE Step 0) and `after-tasks` (the Review → PR → Finish fork). The full
+> rules — registry, precedence, what to do with a value that is not legal — are in
+> [Standing Answers](../research/guides/guide-standing-answers.md). An instruction given in this
+> conversation outranks any standing answer.
+
 ```
 COARSE  approved block → decompose by owned file set → ground → plan every task → vet
         → implement one wave at a time → gate → fix → review → finish
@@ -177,7 +184,23 @@ Serial tasks are unchanged: dispatch in the primary checkout, let the child comm
 
 ## Review → PR → Finish
 
-When the work is complete, ask:
+**First check whether this fork has already been answered** — a standing answer in `AGENTS.md`
+(`after-tasks`), or an explicit instruction already given in this conversation. Either one means: act,
+then say in one line which key you acted on (`Acting on `after-tasks: review-loop` from
+AGENTS.md — running the review loop.`). No `ask`.
+
+**Then pass the answer down.** Whichever route you take, **name the delivery decision in the handoff
+you send to the next skill** — `after-tasks: review-loop` means `delivery: open-pr` unless `AGENTS.md`
+or the user says otherwise, and you are the only party that knows. `review` and `finish` read it
+instead of asking you again:
+
+```
+...
+DELIVERY DECISION — already made, do not re-ask: after-tasks: review-loop (source: AGENTS.md).
+Its Phase 8 therefore delivers by: open-pr.
+```
+
+With neither a standing answer nor an instruction, ask:
 
 ```
 ask({
@@ -187,8 +210,10 @@ ask({
     options: [
       { label: "Review loop" },
       { label: "Open PR only" },
-      { label: "Finish plan" }
-    ]
+      { label: "Finish plan" },
+      { label: "Always do this — record it in AGENTS.md" }
+    ],
+    description: "**After-tasks:** the standing key is `after-tasks` with values `review-loop`, `open-pr`, `finish`. **Always do this** writes the line under `## Standing answers` in `AGENTS.md`, appends and commits it in this turn — no second confirmation. Whichever you pick, you also state the resulting **delivery** decision (`open-pr` or `merge`) so the next skill does not ask it."
   }]
 })
 ```
@@ -241,7 +266,21 @@ Nothing found and the card names no plan → ask for the feature branch instead.
 
 ## 2. Ask which plan
 
-**Always ask, even if only one candidate exists — do NOT skip the approval gate.**
+**Ask only when the plan is genuinely ambiguous.** A named plan is not ambiguous, and asking about it
+is the most common re-ask in the pipeline — the card already named it, `specify` already got it
+approved, and the question buys nothing but a round trip.
+
+Skip the ask when **any** of these holds:
+
+- a `<task id="tsk_…">` block was forwarded and its artifacts include a `plan` key;
+- the card's `spec_path` or the handoff names one plan;
+- exactly one `status: committed` `plan.md` exists in scratch **and** nothing contradicts it.
+
+Say what you picked in one line and go — `Running the plan on the card (`plan` artifact, tsk_…); say
+so if that's wrong.` **Never ask "which plan?" when a `<task>` block or the card named one** — it is
+in this skill's own Common mistakes table, and it is the same failure as re-asking a standing answer.
+
+Otherwise ask:
 
 ```
 ask({
@@ -253,11 +292,16 @@ ask({
 })
 ```
 
+A run that chose a mode here records it (COARSE writes `mode:` to the status file) — **and reads it
+back on resume**, so a second session picks up the answer instead of asking again.
+
 ## 3. Run it
 
 Read the selected plan in full, then: Branch Setup → Baseline Check → Wave Planning → Task Dispatch Protocol → Gate → Review → PR → Finish → **Wrap up** (Step 9).
 
-Consent is the **one** question above (plus the wave-mode statement, which is a statement, not an ask). Per-task supervision stays: mark in-progress before each dispatch, complete immediately after.
+The plan-selection ask above is the run's only gate (plus the wave-mode statement, which is a
+statement, not an ask). Per-task supervision stays: mark in-progress before each dispatch, complete
+immediately after.
 
 ---
 
@@ -295,7 +339,18 @@ Then:
    Skipping it does not error — nothing opens the parent — but it leaves N plan docs citing a parent that does not exist, and the design surviving only in this session's context, which is exactly what a multi-session run cannot afford.
 4. **Create the feature branch** (Branch Setup).
 5. **Build the session list** — one entry per task, in draft wave order, named `W<wave> · <task id>` (`W1 · A1`). Step 2 re-labels it from the resolved graph. No slug: slugs are minted later by consumed `specify`, and a name you invent now will not match the plan filename `finish` deletes by.
-6. **Ask the ONE consent question** — the only approval for the run (see *Consent and autonomy*):
+6. **Settle the ONE consent question** — the only approval for the run (see *Consent and autonomy*).
+   Three ways it resolves, in this order:
+
+   - **A resumed run that already recorded `mode:` in the status file** → **read it back, do not ask.**
+     This is the whole point of the field: `mode: autonomous` in `<scratch>/status.md` (or the card's
+     `status` artifact) is the answer this run already gave. Say it in one line
+     (`Resuming — `mode: autonomous` from the status file; no check-ins.`) and carry on. **Never ask a
+     question this run has already answered.**
+   - **`AGENTS.md` holds `mode:`** → act on it, in one line naming the key
+     (`Acting on `mode: autonomous` from AGENTS.md — no per-wave check-ins.`), then record it in the
+     status file as this run's answer.
+   - **Neither** → ask:
 
 ```
 ask({
@@ -304,13 +359,15 @@ ask({
     question: "This decomposes into <N> tasks across <M> waves. How should I run it?",
     options: [
       { label: "Autonomously — no further questions until review/finish (recommended for multi-task runs)" },
-      { label: "Check in with me after every wave" }
-    ]
+      { label: "Check in with me after every wave" },
+      { label: "Always do this — record it in AGENTS.md" }
+    ],
+    description: "**Always do this** writes `mode: autonomous` or `mode: checkin` under `## Standing answers` in `AGENTS.md`, appends and commits it in this turn — no second confirmation, selecting it IS the say-so."
   }]
 })
 ```
 
-Record the answer in the status file's `mode:` field so a resumed session does not re-ask.
+Record the answer in the status file's `mode:` field either way, so a resumed session does not re-ask.
 
 ## Grain split (COARSE vs `specify`)
 
@@ -496,15 +553,27 @@ wrap-up:
 
 ## Consent and autonomy
 
-**One consent question per run** — the COARSE Step 0 `mode` ask, or the LIGHT path's plan-selection ask. After that:
+**One consent question per run** — the COARSE Step 0 `mode` answer, or the LIGHT path's plan
+selection. It is answered **once**, and then it is *found*, not re-derived: a resumed run reads `mode:`
+back from its status file, and a standing answer in `AGENTS.md` answers it before the run starts.
+**Asking a question this run has already answered is a defect**, in the same class as re-asking a fork
+the repo has already settled.
+
+Resolve every fork here through the ladder in
+[Standing Answers](../research/guides/guide-standing-answers.md) — conversation instruction, then this
+run's recorded answer, then the project's standing answer, then ask.
 
 **Autonomous mode** — never ask the owner again, except for:
 - a Step 2 merge or re-cut that adds or drops approved scope;
-- `review`'s Phase 8 delivery decision (open a PR / merge), and `finish`'s merge gates — an ambiguous merge mode (`finish` Step 1) and **pending human reviewers** (`finish` Step 3, "Wait for review" / "Merge anyway"). Never auto-merge over an unsubmitted human review: that ask exists precisely so you cannot.
+- `review`'s Phase 8 delivery decision (open a PR / merge), and `finish`'s merge gates — an ambiguous merge mode (`finish` Step 1) and **pending human reviewers** (`finish` Step 3, "Wait for review" / "Merge anyway"). Never auto-merge over an unsubmitted human review: that ask exists precisely so you cannot, and **no standing answer covers it** — `approval: auto-approve` stops at every other gate and not this one.
 
 Otherwise decide, record the decision and its evidence, and continue.
 
 **Check-in mode** — report the gate at each Step 6 and wait. The scope-change and shipping gates above still apply.
+
+**Whichever mode you are in, a fork with a standing answer is not asked** — mode governs *reporting
+cadence*, not whether a settled decision is re-litigated. `mode: checkin` plus `after-tasks:
+review-loop` means: check in per wave, and do not ask again what `after-tasks` already said.
 
 A wave-mode statement (`Executing SERIALLY — …`) is a statement, not an ask, in both modes.
 
@@ -537,6 +606,7 @@ A wave-mode statement (`Executing SERIALLY — …`) is a statement, not an ask,
 | A new card for a deferred-but-small fix | Append it to the standing `CONSOLIDATION:` card. One card per Space, `edit_task` onto it — a card you create is forever |
 | "Too many files for the reviewer" / "tired" / "another gate cycle" as a deferral reason | Not reasons. Name the real one (different defect class → wrong review unit) or fix it |
 | Asking "which plan?" when a `<task>` block named one | The card's `plan` artifact IS the plan and is usually the only durable copy |
+| Re-asking a fork the repo or this run already answered | `mode` comes back from the status file; `after-tasks` comes from `AGENTS.md`. Act, and name the source in one line — a silent decision is the failure the ask was avoiding |
 | Run ships, `finish` reports the merge, and the session ends there | The card never moves and `status`/`follow-ups` stay scratch-only. Load `wrap-up` (Step 9) on every exit, shipped or blocked |
 
 **Violating the letter of these rules is violating their spirit.** "I'll note the phase status once, it's obvious" is how four contradictory headings got written.

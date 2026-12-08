@@ -28,6 +28,19 @@ triage of an issue, and inspection and resolution of a pull request), **codebase
 a codebase and produces a dated report), **systematic-debugging**, **test-driven-development** and
 **trees-and-branches** (process skills the others rely on).
 
+## Standing answers — the pipeline stops re-asking
+
+Every stage's forks (autonomous vs check-in, review loop vs open a PR, PR vs merge, mirror to the
+tracker) are resolved through one ladder before any question is asked: **an instruction in the
+conversation, then this run's own recorded answer, then the project's standing answer in `AGENTS.md`,
+then ask.** Act on a standing answer and say so in one line naming the key — never silently, and
+never by guessing when the stored value is not one of the fork's legal options.
+
+The registry, the precedence rules and the write-back mechanic live in one shared guide:
+[`skills/research/guides/guide-standing-answers.md`](skills/research/guides/guide-standing-answers.md).
+Answer a question with **"Always do this"** and the agent records it under `## Standing answers` in
+the repo's `AGENTS.md`, in that turn.
+
 ## Where things are kept
 
 | Document | Kept in | Why |

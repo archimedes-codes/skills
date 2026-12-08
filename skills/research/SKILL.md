@@ -96,7 +96,9 @@ course-correct a report they never asked for. One question is cheaper than eithe
 
 1. **Read `AGENTS.md` / `CLAUDE.md`** — it carries the project's conventions, its validation bar, and
    **which issue tracker it uses**. It is also the tiebreaker when the conversation and the repo
-   disagree about a convention.
+   disagree about a convention. **It may also hold `## Standing answers`** — forks this project has
+   pre-answered, which the agent acts on instead of asking. Read it now, because every `ask` in this
+   skill consults it: see [Standing Answers](guides/guide-standing-answers.md).
 2. **Read `CONTEXT.md`** at the repo root (or per-context, if `CONTEXT-MAP.md` exists). Use the
    established terms from your very first question. A glossary is how terminology compounds across
    sessions — starting a conversation on a term the project already settled wastes it.
@@ -107,6 +109,10 @@ course-correct a report they never asked for. One question is cheaper than eithe
    before you finish, and do not write it into the repo to compensate.
 4. **Resolve the tracker once** — order of precedence in
    [Durable Capture](guides/guide-durable-capture.md). Never derive it from `git remote`.
+5. **Read `## Standing answers`** if the file has one, and hold the registry in
+   [Standing Answers](guides/guide-standing-answers.md). Two of its keys fire in this skill:
+   `approval` at the Phase 4 hard stop, and `tracker-mirror` at Phase 5's mirror question. The rest of
+   the registry belongs to `implement`, `review` and `finish` — do not act on a key you do not own.
 
 ---
 
@@ -219,6 +225,11 @@ timeout, skip the angle, record the gap.
 ## Phase 4: HARD STOP — present the draft, then ask (REQUIRED)
 
 > 🛑 **STOP HERE. Do not proceed to Phase 5 until `ask()` returns.**
+>
+> **The one exception is a standing answer.** `AGENTS.md` holding `approval: auto-approve`
+> pre-answers this gate: write the report, say in one line that you acted on `approval:
+> auto-approve` from `AGENTS.md`, and go to Phase 5. That line is not optional — it is the only
+> thing that lets you catch the answer being wrong. Every other fork here still asks.
 
 ```markdown
 ## Research Draft
@@ -240,10 +251,11 @@ ask({
       { label: "Hand it forward — deliver, then move the card to \"<real label of the next column>\"" },
       { label: "Targeted deep-dive on specific gaps" },
       { label: "Add a research dimension" },
-      { label: "Reframe the question" }
+      { label: "Reframe the question" },
+      { label: "Always do this — record it in AGENTS.md" }
     ],
     multi: true,
-    description: "**Write the report:** the report is the deliverable — it goes to docs/research/, its path goes on the card, and the session is handed to you for review. Planning is a later session's job.\n**Just talk:** stop. The findings stay in this session and you drive — nothing is written.\n**Hand it forward:** deliver, then hand the card to a fresh Session. Only offered when a `<task>` block was found.\n**Deep-dive / Add dimension / Reframe:** more research."
+    description: "**Write the report:** the report is the deliverable — it goes to docs/research/, its path goes on the card, and the session is handed to you for review. Planning is a later session's job.\n**Just talk:** stop. The findings stay in this session and you drive — nothing is written.\n**Hand it forward:** deliver, then hand the card to a fresh Session. Only offered when a `<task>` block was found.\n**Deep-dive / Add dimension / Reframe:** more research.\n**Always do this:** acts on the choice now, prints the `AGENTS.md` line, appends and commits it in this turn — no second confirmation. Selecting it IS the say-so.\n\n**Standing answers:** `approval: auto-approve` in `AGENTS.md` pre-answers this whole gate, and `tracker-mirror` (`github-issue` / `jira` / `skip`) pre-answers Phase 5's mirror question. Neither composes with a fork you are answering here by hand."
   }]
 })
 ```

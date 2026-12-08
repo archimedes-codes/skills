@@ -110,8 +110,27 @@ silently stranded. Answer them separately:
 
 A card whose next step belongs to a human is **exactly the case the flag exists for** — that is a reason to
 call `mark_done`, not a reason to skip it. Whether the card actually moves is decided by the destination's
-`auto` flag, so claiming on a review lane typically just raises the bell that tells a person their move is
+`auto` flag, so claiming on a review lane typically raises the bell that tells a person their move is
 due. It cannot merge, approve, or decide anything on your behalf.
+
+**But `next` is a measured claim, and it is the only part of the manifest a human reads first.** The
+flag says *this session ended*; `next` says *what state the work is in*. That second half is where an
+unmeasured branch turns into a wrong story: a card advanced with `next` implying shipped work, when
+nothing merged and CI was never looked at, is worse than no card at all — the next person trusts it.
+
+So before writing `next`, **measure whatever it asserts**:
+
+| You are about to write | Measure it first |
+|---|---|
+| anything implying the work landed or merged | `git log --oneline main..HEAD` empty, or the merge sha — not the intent to merge |
+| "CI green" | `gh pr checks <n>` — every check passed. A pending run is not green |
+| "waiting on a human to review" | the reviewer is actually requested, and CI is not red |
+| "blocked" | the blocker, named |
+
+**"CI still pending" is not a reason to close — it is a state you must name.** Report what is
+outstanding and let the bell say so. What you may not do is close *past* it as though it had passed:
+**a red you have not looked for is worse than a red you have**, because it arrives as someone else's
+surprise with your name on the card.
 
 | Excuse for not calling it | Reality |
 |---|---|
@@ -120,6 +139,7 @@ due. It cannot merge, approve, or decide anything on your behalf.
 | "`mark_done` might advance the card and launch the next Skill off a decision nobody made" | Only when the destination column's `auto` flag is ON — which is not something you can read or set from here, and not something you choose. Where it is OFF the card stays put and only raises its bell. Refusing to claim is not the safety mechanism; the `auto` flag is, and it exists precisely so claiming can always be safe. |
 | "The caller's merge came back BLOCKED, so this Session should stay open until it ships" | The flag reports *this Session* ending, and a blocked run is exactly when a person must be told. Withhold nothing — but the manifest's `next` must say the run is **blocked**, never that it shipped. `finish` prints `VERDICT: BLOCKED` for this, and an absent verdict counts as blocked. |
 | "I'll ask the user instead" | If the user is present, fine, and ask. If they are away, an unclaimed session tells nobody anything; a claimed one puts the card on the board for the next person. |
+| "CI was still pending, so I closed and let CI tell them" | Pending is a state, not a pass. Close — but `next` names it: `CI still running — PR #<n>, 3 of 4 pending`. The alternative is a card that reads as shipped work sitting on a branch that later went red, which is the one outcome neither of you chose. |
 | "The card is in a review/approval lane, so it is not finished" | That line bounds the **destination** — do not send it to `done`. It says nothing about withholding the flag. |
 | "The caller's work is done but a later skill still runs" | Then this is not the wrap-up for that session. The **outermost** skill wraps up: `finish` closes a shipped run, `implement` wraps up on its blocked exits. A mid-chain skill (`review`, a grounding pass, a planner child) never calls this. |
 
@@ -129,6 +149,15 @@ due. It cannot merge, approve, or decide anything on your behalf.
   `mark_done` in it.
 - You caught yourself reasoning about whether the *card* is finished to decide whether to call the tool.
 - You are leaving a human decision pending and your plan for telling them is the transcript.
+
+**Red flags — you are about to misreport it** (the opposite failure, and the one that costs more):
+
+- `next` says the work shipped, merged, or is ready to merge, and **nothing you ran proves it**. Opening
+  a PR is not shipping; `gh pr create` succeeding is not CI passing.
+- You saw CI "pending" and moved on without looking again. That is the exact sentence that produced a
+  card claiming work which then went red — the red was real, the card was wrong, and neither was a lie
+  anyone told on purpose.
+- You wrote "waiting on review" while a check you never read was failing.
 
 **Violating the letter of this — settling silently instead of claiming — is violating its spirit.** The
 skill's purpose is a transfer of context, and an unclaimed session leaves that transfer waiting on

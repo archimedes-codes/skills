@@ -236,6 +236,26 @@ EOF
 ```
 Stacked plan: `gh stack push` then `gh stack submit`. Report the PR URL(s). **Clear the session list.**
 
+> 🔒 **Opening a PR is not shipping, and the Session's close must say which.**
+>
+> This branch never merges here, so nothing in this path proves CI is green — and "I have not looked"
+> is not a state worth recording. **Measure it before you close**, one call, no waiting:
+>
+> ```bash
+> gh pr checks <number>            # or: gh pr view <number> --json statusCheckRollup
+> ```
+>
+> Then the `wrap-up` manifest's `next` must name the measured state, exactly one of:
+>
+> - `CI green — PR #<n> awaiting merge` (every check passed)
+> - `CI RED — PR #<n>, <failing check(s)>. Not merged.` ← **the failure this guard exists for**
+> - `CI still running — PR #<n>, <n> of <m> checks pending.` (nothing has failed yet)
+>
+> **A pending run is not a pass and a red you have not looked for is worse than a red you have.** If
+> CI is red, say so in `next` and stop: the fix is this session's, not the next person's surprise.
+> **Never write `next` as though the work shipped** — the branch is unmerged and the card will read as
+> though a human only has to click merge.
+
 **Finish plan** — 1) **clear the session list**; 2) open the PR (the `finish` skill requires one, block format as above); 3) load `finish` to check PR status, merge to main, and complete the plan lifecycle. Plans and run records live on the card, not in the repo, so there are no repo files of this run for `finish` to delete. Anything the repo should keep (follow-ups folded into `docs/features/` or an ADR) must already be committed.
 
 ---

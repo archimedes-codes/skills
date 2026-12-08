@@ -30,6 +30,7 @@ Main Agent (Finish Orchestrator)
   ├── 2. If pending human reviewers: Prompt user (ask tool)  ← NEVER pre-answered; no standing key covers it
   │
   ├── 3. Merge PR (`gh pr merge --squash --delete-branch`) — local+remote, unless a worktree holds it
+  │        ├── 🔒 GATE: PR must be TOTALLY GREEN — every check passed, none missing/queued/SKIPPED
   │        └── confirm the LOCAL branch actually went
   │
   ├── 4. Sync local main (`git checkout main` — MUST succeed)
@@ -154,9 +155,13 @@ subagent({
    - All review threads resolved (yes/no)
    - Review decision (APPROVED / CHANGES_REQUESTED / REVIEW_REQUIRED / null)
    - Pending human review requests (list of users/teams)
-   - Final CI check conclusions (all SUCCESS/SKIPPED or failures)
-   - Mergeability status (MERGEABLE / CONFLICTING)
-   - Final verdict: READY TO MERGE or BLOCKED (with reasons)`
+   - Final CI check conclusions — report EVERY check's name and conclusion, and count them. Distinguish SUCCESS from SKIPPED from NEUTRAL from a MISSING required check: a check that never ran is NOT a pass. State the numbers ("9 SUCCESS, 1 SKIPPED, 0 failing, 0 missing").
+   - Mergeability status (MERGEABLE / CONFLICTING / DIRTY)
+   - Final verdict: READY TO MERGE or BLOCKED (with reasons).
+     **READY TO MERGE requires ALL of:** mergeability MERGEABLE · zero failing checks · every
+     check accounted for as SUCCESS or an explicitly-allowed SKIPPED · no unresolved threads ·
+     review decision not CHANGES_REQUESTED. A check that is missing, queued, or still running is
+     BLOCKED, not green — report what is outstanding and how long it has been waiting.`
 })
 ```
 
@@ -189,6 +194,20 @@ Review the subagent's readiness report:
   The subagent must resolve them before merging. Every unresolved comment blocks merge unless explicitly overridden by user.
 
 ### 3. Merge the PR
+
+> 🔒 **GATE — the PR must be totally green before this merge, and "green" has one definition.**
+>
+> Every check that ran passed, **every check that should have run ran**, and nothing is missing,
+> queued or still running. `SKIPPED` is **not** a pass: a required check that never executed is the
+> false-green this gate exists to catch, and it is indistinguishable from a pass in a summary line
+> that says "all green". Count the checks and name any SKIPPED one before you merge — a path-filtered
+> skip is legitimate and you may proceed past it once you have said which; a check absent because CI
+> never started is BLOCKED.
+>
+> **Not green → do not merge.** Report BLOCKED with the outstanding checks and stop. The caller
+> (`implement`) reads this verdict and **must not claim the Session done** on a run that did not
+> ship — a card advanced by a red merge is worse than a card left waiting, because it tells a person
+> the work landed.
 
 Once the subagent confirms the PR is clean, approved/cleared, and CI is green:
 
@@ -313,9 +332,14 @@ When merging directly without a PR:
      task: `Validate branch ${CURRENT_BRANCH} before direct merge:
 1. Check AGENTS.md or CLAUDE.md for project build, lint, and test commands.
 2. Run validation suite (e.g. npm test, make lint, cargo test, etc.).
-3. Report pass/fail result.`
+3. Report pass/fail result — name each command, its exit code, and its pass count. A suite that discovered no tests exits 0 and is a FAIL, not a pass: report a zero pass count as BLOCKED.`
    })
    ```
+   > 🔒 **GATE — red validation does not merge.** A non-zero exit, a failing lint, or a zero pass count
+   > stops here. Report BLOCKED with the failing command and its output tail, and do **not** run step 3.
+   > This path has no CI to fall back on, so the subagent's run is the only evidence the merge would be
+   > green — "report pass/fail" without a gate means a red suite merges and the caller then claims a
+   > shipped run that was never green.
 3. **Squash-merge into main**:
    ```bash
    git checkout main || { echo "STOP: cannot check out main — not the primary worktree (Step 0b)"; exit 1; }
@@ -351,3 +375,21 @@ Present the final confirmation to the user:
 - Feature branch gone — confirm with `git branch --list "$CURRENT_BRANCH"`, since a worktree can hold it
 - Roadmap doc cleaned up
 - Any durable architecture notes documented
+
+### The verdict line — always the last thing you print
+
+`finish` **never calls `mark_done`** and never loads `wrap-up`: it merges and reports, and the board
+belongs to whoever called it. But that caller decides whether to claim by reading **your** report, so
+the verdict is part of the output contract, not a courtesy. Print exactly one of:
+
+```
+VERDICT: SHIPPED   <branch> → main as <merge sha or PR url> · CI <n> SUCCESS, 0 failing
+VERDICT: BLOCKED   <reason> · nothing merged · <what is outstanding>
+```
+
+- **SHIPPED** — the merge landed **and** the green gate passed. The caller may claim.
+- **BLOCKED** — a red gate, a conflict, a failed checkout, or unmerged work you refused to remove.
+  Nothing was merged. **The caller must not claim a shipped run** and must not say the work landed.
+
+Never print SHIPPED for a merge you did not verify reached `main`. The exit-128 trap in Step 0b is
+exactly a run that reads as success while `main` received nothing.

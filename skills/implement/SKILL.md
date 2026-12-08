@@ -545,6 +545,7 @@ wrap-up:
 ```
 
 - **Shipped** (every Status row `done`, merged) → `claim: yes`, `next` names the human's act (close the card / deploy). Do not claim a card into a completion column; `wrap-up` bounds that destination itself.
+- **`finish` printed `VERDICT: BLOCKED`** → **do not claim `claim: yes` as a shipped run.** The merge did not land, so the run has not shipped and a card advanced from it tells a person work landed that did not. Pass `claim: yes` still — the Session IS over and a human must look — but the manifest's `next` must say the run is blocked and name what is outstanding, and the blocked state must already be in `follow-ups` (Step 8). **Never write `next:` as a merge that `finish` reported as not happening.** If `finish` printed no verdict line at all, treat it as BLOCKED and say so — an unstated verdict is not a pass.
 - **Blocked exit** (waves stopped by a `blocked` task, or the gate still red after 2 fix rounds) → still `claim: yes`. The flag reports *this Session*, and "waiting on a human" is exactly what the bell advertises. The blocked work must already be in `follow-ups` (Step 8) or it is lost.
 - **Mid-chain** (a wave still queued, check-in mode awaiting an answer) → do **not** wrap up. Report the gate and wait.
 - **No card** → pass an empty `card:`; `wrap-up` skips the board and still closes the Session. Say once that `status` and `follow-ups` exist only in scratch on this machine.
@@ -608,5 +609,6 @@ A wave-mode statement (`Executing SERIALLY — …`) is a statement, not an ask,
 | Asking "which plan?" when a `<task>` block named one | The card's `plan` artifact IS the plan and is usually the only durable copy |
 | Re-asking a fork the repo or this run already answered | `mode` comes back from the status file; `after-tasks` comes from `AGENTS.md`. Act, and name the source in one line — a silent decision is the failure the ask was avoiding |
 | Run ships, `finish` reports the merge, and the session ends there | The card never moves and `status`/`follow-ups` stay scratch-only. Load `wrap-up` (Step 9) on every exit, shipped or blocked |
+| Claiming a shipped run when `finish` printed `VERDICT: BLOCKED` | Nothing merged. Claim the Session — a human must look — but `next:` names the block, never a merge that did not happen |
 
 **Violating the letter of these rules is violating their spirit.** "I'll note the phase status once, it's obvious" is how four contradictory headings got written.
